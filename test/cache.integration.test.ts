@@ -59,18 +59,21 @@ test("real multi-turn provider requests retain an identical historical prefix", 
   };
   t.after(async () => {
     signal.dispatchEvent(new Event("abort"));
-    if (child && child.exitCode === null && child.signalCode === null) {
+    if (child && child.pid !== undefined && child.exitCode === null && child.signalCode === null) {
       const exited = once(child, "exit");
-      try { process.kill(-child.pid!, "SIGKILL"); } catch {}
+      try { process.kill(-child.pid, "SIGKILL"); } catch {}
       await exited;
     }
+    child?.stdin.destroy();
     child?.stdout.destroy();
     child?.stderr.destroy();
     server.closeAllConnections();
-    await new Promise<void>((resolve) => server.close(() => resolve()));
+    const closed = Promise.withResolvers<void>();
+    server.close(() => closed.resolve());
+    await closed.promise;
     await rm(dir, { recursive: true, force: true });
   });
-    const agent = join(dir, "agent");
+  const agent = join(dir, "agent");
     const sessionDir = join(dir, "sessions");
     await mkdir(agent);
     await mkdir(sessionDir);

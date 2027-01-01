@@ -69,7 +69,7 @@ npm run check
 npm run check:package
 ```
 
-Tests cover projection rules, failure and tail preservation, prompt-prefix stability across two real RPC turns, package loading, and npm package contents.
+Tests require the `step` binary on `PATH`. They cover projection rules, failure and tail preservation, prompt-prefix stability across two real RPC turns, package loading, and npm package contents.
 
 ## License
 
