@@ -10,6 +10,8 @@ Requires Node.js 22.19 or newer and Step Code with native package support.
 step install git:github.com/RND332/stepcode-lagfix
 ```
 
+Restart Step Code after installing.
+
 To disable projection, set `compactTools` to `false` or remove the package with `step remove git:github.com/RND332/stepcode-lagfix`.
 
 ## What it changes
