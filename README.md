@@ -13,6 +13,12 @@ Successful, non-chunkable tool results larger than 16,000 text characters are se
 
 This targets request latency and token cost. It cannot remove Step's canonical session parsing or transcript rendering costs, and it cannot guarantee a speedup on every provider.
 
+## Other known lag sources
+
+Step deep-clones the full message history on every model request before extension hooks run. `stepcode-lagfix` cannot remove that host-side cost.
+
+The separately installed TTS plugin also registers a markdown transformer even when speech is disabled. That transformer runs for assistant streaming updates, restored history, and width changes. It normalizes text once per render and, when an active spoken transcript exists, normalizes again for highlighting. This plugin does not address that rendering overhead. To remove it, disable or unload the TTS package in Step's plugin settings; no TTS files were changed here.
+
 ## Configuration
 
 Optional `~/.stepcode/agent/lagfix.json`:

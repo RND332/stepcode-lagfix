@@ -40,7 +40,7 @@ test("real Step loader starts extension without network access", async () => {
     const run = spawnSync("step", ["-e", guard, "-e", join(root, "src/index.ts"), "--mode", "rpc", "--no-session", "--no-tools", "--no-extensions"], {
       cwd: project, env: { ...process.env, HOME: home, STEP_CODING_AGENT_DIR: agent, STEPCODE_DISABLE_PI_SERVICES: "1" }, input: '{"type":"get_state","id":1}\n', encoding: "utf8", timeout: 30000,
     });
-    assert.equal(run.status, 0, run.stderr);
+    assert.equal(run.status, 0, JSON.stringify({ status: run.status, signal: run.signal, error: run.error?.message, stdout: run.stdout, stderr: run.stderr }));
     assert.equal(run.stdout.includes('"type":"extension_error"'), false, run.stdout);
     assert.equal(existsSync(marker), false);
   } finally { await rm(dir, { recursive: true, force: true }); }
