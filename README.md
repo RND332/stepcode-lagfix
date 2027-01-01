@@ -7,16 +7,10 @@ A native Step Code extension that reduces provider request size as sessions grow
 Requires Node.js 22.19 or newer and Step Code with native package support.
 
 ```sh
-step install npm:@rnd332/stepcode-lagfix@1.0.0
-```
-
-Or install from GitHub:
-
-```sh
 step install git:github.com/RND332/stepcode-lagfix
 ```
 
-Restart Step Code after installing.
+To disable projection, set `compactTools` to `false` or remove the package with `step remove git:github.com/RND332/stepcode-lagfix`.
 
 ## What it changes
 
@@ -64,8 +58,6 @@ Both sizes must be non-negative integers. Invalid settings disable projection fo
 ## Check the last request
 
 Run `/lagfix` in Step Code. It reports how many results were projected and the text-character reduction.
-
-To disable projection, set `compactTools` to `false` or remove the package with `step remove npm:@rnd332/stepcode-lagfix`.
 
 ## Development
 
