@@ -1,6 +1,6 @@
 {
   "name": "@rnd332/stepcode-lagfix",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Reduce Step Code provider request size with deterministic previews of oversized tool output.",
   "license": "MIT",
   "repository": {
