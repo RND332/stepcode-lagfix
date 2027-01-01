@@ -1,0 +1,27 @@
+{
+  "name": "@rnd332/stepcode-lagfix",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "files": ["src", "README.md"],
+  "keywords": ["pi-package"],
+  "pi": { "extensions": ["./src/index.ts"] },
+  "peerDependencies": {
+    "@step-harness/coding-agent": "*"
+  },
+  "peerDependenciesMeta": {
+    "@step-harness/coding-agent": { "optional": true }
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --test-concurrency=1 test/*.test.ts",
+    "check": "npm run typecheck && npm test",
+    "check:package": "node --test --test-concurrency=1 test/package.test.ts",
+    "smoke": "node --test --test-concurrency=1 test/package.test.ts"
+  },
+  "engines": { "node": ">=22.19.0" }
+}
