@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { projectContext } from "../src/project.ts";
+import { previewToolResult } from "../src/preview.ts";
 import { defaultSettings, parseSettings } from "../src/settings.ts";
 import type { MessageLike } from "../src/history.ts";
 
@@ -61,6 +62,13 @@ test("preview retains head tail and diagnostic lines within budget", () => {
   assert.equal(text.includes("HEAD"), true);
   assert.equal(text.includes("TAIL"), true);
   assert.equal(text.includes("AssertionError: expected true"), true);
+});
+
+test("long diagnostic lines cannot displace the final failure line", () => {
+  const content = [{ type: "text", text: `${"HEAD\n"}${"e".repeat(3000)}ERROR: ${"d".repeat(3000)}\n${"x".repeat(20000)}\nFINAL_FAILURE: connection refused` }];
+  const preview = previewToolResult(content, 1200);
+  assert.equal(preview.text.length <= 1200, true);
+  assert.equal(preview.text.endsWith("FINAL_FAILURE: connection refused"), true);
 });
 
 test("settings validate malformed values and unsafe bounds", () => {

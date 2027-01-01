@@ -27,8 +27,10 @@ export function previewToolResult(content: readonly unknown[], budget: number): 
       if (tailBudget > 0) tail = (tail + text).slice(-tailBudget);
       const pattern = /^.*(?:error|fail|panic|traceback|exception|warning|exit code|stack trace|\.\w+:\d+|\.\w+\(\d+).*$/gim;
       for (const match of text.matchAll(pattern)) {
-        if (salientChars >= budget - headBudget - tailBudget || salient.length >= 20) break;
-        const line = match[0].slice(0, 300);
+        const diagnosticBudget = Math.max(0, budget - headBudget - tailBudget);
+        const remaining = diagnosticBudget - salientChars - 1;
+        if (remaining <= 0 || salient.length >= 20) break;
+        const line = match[0].slice(0, Math.min(300, remaining));
         salient.push(line);
         salientChars += line.length + 1;
       }
@@ -38,10 +40,13 @@ export function previewToolResult(content: readonly unknown[], budget: number): 
     }
   }
   const ellipsis = " … ";
-  const parts = [head.trimEnd()];
-  if (salient.length > 0) parts.push(`[diagnostics]\n${salient.join("\n")}`);
-  if (tail.trim()) parts.push(tail.trimStart());
-  let text = parts.join(ellipsis);
-  if (text.length > budget) text = `${text.slice(0, Math.max(0, budget - 2))} …`;
-  return { text, images, blocks, originalChars };
+  const tailText = tail.trimStart();
+  const tailSuffix = tailText ? ellipsis + tailText.slice(-Math.max(0, tailBudget)) : "";
+  const prefixBudget = Math.max(0, budget - tailSuffix.length);
+  const headText = head.trimEnd().slice(0, Math.min(headBudget, prefixBudget));
+  let diagnostics = salient.length > 0 ? `[diagnostics]\n${salient.join("\n")}` : "";
+  const separator = headText && diagnostics ? ellipsis : "";
+  const diagnosticBudget = Math.max(0, prefixBudget - headText.length - separator.length);
+  if (diagnostics.length > diagnosticBudget) diagnostics = diagnostics.slice(0, diagnosticBudget);
+  return { text: headText + separator + diagnostics + tailSuffix, images, blocks, originalChars };
 }
