@@ -5,12 +5,12 @@ import { createServer } from "node:http";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const temp = new URL("../.test-tmp/", import.meta.url).pathname;
 
-test("real multi-turn provider requests retain an identical historical prefix", { timeout: 45000 }, async () => {
+test("real multi-turn provider requests retain an identical historical prefix", { timeout: 45000 }, async (t: TestContext) => {
   await mkdir(temp, { recursive: true });
   const dir = await mkdtemp(join(temp, "cache-"));
   const bodies: Array<{ messages: Array<{ role: string; content: unknown }> }> = [];
@@ -29,23 +29,47 @@ test("real multi-turn provider requests retain an identical historical prefix", 
   let child: ChildProcessWithoutNullStreams | undefined;
   let output = "";
   let errors = "";
+  const signal = AbortSignal.timeout(45000);
   const waitFor = (predicate: () => boolean) => {
-    if (predicate()) return Promise.resolve();
-    return new Promise<void>((resolve, reject) => {
-      const check = () => {
-        if (predicate()) {
-          child!.stdout.off("data", check);
-          resolve();
-        }
-      };
-      child!.stdout.on("data", check);
-      child!.once("exit", (code) => {
-        child!.stdout.off("data", check);
-        reject(new Error(`Step exited ${code}\n${output}\n${errors}`));
-      });
-    });
+    const { promise, resolve, reject } = Promise.withResolvers<void>();
+    const cleanup = () => {
+      child!.stdout.off("data", check);
+      child!.off("exit", onExit);
+      signal.removeEventListener("abort", onAbort);
+    };
+    const check = () => {
+      if (!predicate()) return;
+      cleanup();
+      resolve();
+    };
+    const onExit = (code: number | null) => {
+      cleanup();
+      reject(new Error(`Step exited ${code}\n${output}\n${errors}`));
+    };
+    const onAbort = () => {
+      cleanup();
+      reject(new Error(`Timed out waiting for Step RPC\n${output}\n${errors}`));
+    };
+    if (signal.aborted) return Promise.reject(new Error(`Timed out waiting for Step RPC\n${output}\n${errors}`));
+    child!.stdout.on("data", check);
+    child!.on("exit", onExit);
+    signal.addEventListener("abort", onAbort, { once: true });
+    check();
+    return promise;
   };
-  try {
+  t.after(async () => {
+    signal.dispatchEvent(new Event("abort"));
+    if (child && child.exitCode === null && child.signalCode === null) {
+      const exited = once(child, "exit");
+      try { process.kill(-child.pid!, "SIGKILL"); } catch {}
+      await exited;
+    }
+    child?.stdout.destroy();
+    child?.stderr.destroy();
+    server.closeAllConnections();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await rm(dir, { recursive: true, force: true });
+  });
     const agent = join(dir, "agent");
     const sessionDir = join(dir, "sessions");
     await mkdir(agent);
@@ -73,6 +97,7 @@ test("real multi-turn provider requests retain an identical historical prefix", 
     child = spawn("step", ["--mode", "rpc", "--no-extensions", "--no-tools", "--no-skills", "--no-context-files", "--resume", sessionPath, "-e", providerPath, "-e", join(root, "src/index.ts")], {
       cwd: dir,
       env: { ...process.env, HOME: join(dir, "home"), STEP_CODING_AGENT_DIR: agent, STEPCODE_DISABLE_PI_SERVICES: "1" },
+      detached: true,
       stdio: ["pipe", "pipe", "pipe"],
     });
     child.stdout.on("data", (chunk) => { output += chunk; });
@@ -95,13 +120,4 @@ test("real multi-turn provider requests retain an identical historical prefix", 
     await waitFor(() => bodies.length === 2);
     assert.deepEqual(bodies[1]!.messages.slice(0, firstBody.messages.length), firstBody.messages);
     assert.equal(output.includes('"type":"extension_error"'), false, output);
-  } finally {
-    if (child && child.exitCode === null) {
-      const exited = once(child, "exit");
-      child.kill("SIGTERM");
-      await exited;
-    }
-    server.close();
-    await rm(dir, { recursive: true, force: true });
-  }
 });

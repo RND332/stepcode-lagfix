@@ -53,6 +53,7 @@ test("npm package contains only runtime source and documentation", () => {
   const files = pack.files.map((entry: { path: string }) => entry.path);
   assert.equal(files.includes("package.json"), true);
   assert.equal(files.includes("README.md"), true);
+  assert.equal(files.includes("LICENSE"), true);
   assert.equal(files.includes("src/index.ts"), true);
   assert.equal(files.some((path: string) => path.startsWith("test/")), false);
   assert.equal(files.includes("step.plugin.json"), false);

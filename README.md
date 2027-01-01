@@ -1,27 +1,51 @@
 # stepcode-lagfix
 
-A native Step Code extension that reduces provider request size as sessions grow without rewriting the transcript.
+A native Step Code extension that reduces provider request size as sessions grow. It leaves the saved transcript unchanged.
 
-## Behavior
+## Install
 
-Successful, non-chunkable tool results larger than 16,000 text characters are sent to the model as a deterministic preview (default 1,200 characters, preserving head, tail, and diagnostic lines) plus a re-run marker. Everything else stays unchanged:
+Requires Node.js 22.19 or newer and Step Code with native package support.
 
-- Full tool output remains in the session JSONL and UI transcript.
-- User messages, assistant messages, small results, failed results, and image-bearing results stay complete.
-- A given tool result always projects to identical bytes. Appending a turn cannot move an earlier message across a recency boundary and invalidate the provider prefix cache.
-- Projection happens in the `context` hook and affects only the outgoing request.
+```sh
+step install npm:@rnd332/stepcode-lagfix@1.0.0
+```
 
-This targets request latency and token cost. It cannot remove Step's canonical session parsing or transcript rendering costs, and it cannot guarantee a speedup on every provider.
+Or install from GitHub:
 
-## Other known lag sources
+```sh
+step install git:github.com/RND332/stepcode-lagfix
+```
 
-Step deep-clones the full message history on every model request before extension hooks run. `stepcode-lagfix` cannot remove that host-side cost.
+Restart Step Code after installing.
 
-The separately installed TTS plugin also registers a markdown transformer even when speech is disabled. That transformer runs for assistant streaming updates, restored history, and width changes. It normalizes text once per render and, when an active spoken transcript exists, normalizes again for highlighting. This plugin does not address that rendering overhead. To remove it, disable or unload the TTS package in Step's plugin settings; no TTS files were changed here.
+## What it changes
+
+Successful tool results over 16,000 text characters are replaced in outgoing model requests with a 1,200-character preview. The preview keeps the beginning, end, and up to 20 lines containing errors or other diagnostics.
+
+These results stay complete:
+
+- Results marked as errors
+- Results containing exit codes or failure messages
+- File reads, searches, and directory listings
+- Results containing images
+
+The extension never changes session JSONL. Full tool output remains available in the UI transcript.
+
+### Tradeoff
+
+The model receives less of a large tool result. If it needs omitted output, it must request a narrower read or rerun the command with less output. File reads are exempt so the model can ask for specific line ranges.
+
+This reduces provider tokens and wire bytes. It does not remove Step Code's internal history copying or transcript rendering, and it does not change model speed for an unchanged request.
+
+## Why previews are deterministic
+
+The same tool result always produces the same preview. Adding a new turn cannot move an old result across a "recent results" boundary and change its request bytes. This preserves prompt-cache reuse for the unchanged prefix.
+
+Projection runs in the `context` hook. It only affects messages sent to the provider.
 
 ## Configuration
 
-Optional `~/.stepcode/agent/lagfix.json`:
+Create `~/.stepcode/agent/lagfix.json`:
 
 ```json
 {
@@ -31,20 +55,28 @@ Optional `~/.stepcode/agent/lagfix.json`:
 }
 ```
 
-`maxToolChars` and `previewChars` are non-negative integers; `previewChars <= maxToolChars` and `previewChars <= 4000`. Invalid configuration disables projection for that session and reports an error.
+- `compactTools`: Set to `false` to disable projection.
+- `maxToolChars`: Minimum text size eligible for projection.
+- `previewChars`: Preview size per eligible result. Must be at most 4,000 and no larger than `maxToolChars`.
+
+Both sizes must be non-negative integers. Invalid settings disable projection for that session and report an error.
+
+## Check the last request
+
+Run `/lagfix` in Step Code. It reports how many results were projected and the text-character reduction.
+
+To disable projection, set `compactTools` to `false` or remove the package with `step remove npm:@rnd332/stepcode-lagfix`.
 
 ## Development
 
-```bash
+```sh
 npm install
 npm run check
 npm run check:package
 ```
 
-## Trial without installation
+Tests cover projection rules, failure and tail preservation, prompt-prefix stability across two real RPC turns, package loading, and npm package contents.
 
-```bash
-step --no-extensions -e /home/rnd332/Projects/RND332/stepcode-lagfix/src/index.ts
-```
+## License
 
-Use `/lagfix` after a turn to see how many results were projected and the text-character reduction. Installation is intentionally left to the user.
+MIT

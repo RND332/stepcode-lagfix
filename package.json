@@ -1,9 +1,18 @@
 {
   "name": "@rnd332/stepcode-lagfix",
-  "version": "0.1.0",
-  "private": true,
+  "version": "1.0.0",
+  "description": "Reduce Step Code provider request size with deterministic previews of oversized tool output.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RND332/stepcode-lagfix.git"
+  },
+  "homepage": "https://github.com/RND332/stepcode-lagfix#readme",
+  "bugs": {
+    "url": "https://github.com/RND332/stepcode-lagfix/issues"
+  },
   "type": "module",
-  "files": ["src", "README.md"],
+  "files": ["src", "README.md", "LICENSE"],
   "keywords": ["pi-package"],
   "pi": { "extensions": ["./src/index.ts"] },
   "peerDependencies": {
